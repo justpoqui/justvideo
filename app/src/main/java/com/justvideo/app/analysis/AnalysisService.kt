@@ -12,6 +12,7 @@ import androidx.core.app.ServiceCompat
 import com.justvideo.app.JustVideoApp
 import com.justvideo.app.analysis.llm.LlmRater
 import com.justvideo.app.core.AppLog
+import com.justvideo.app.core.Foreground
 import com.justvideo.app.core.TimeFormat
 import com.justvideo.app.media.export.ExportNotifier
 import kotlinx.coroutines.CancellationException
@@ -52,15 +53,12 @@ class AnalysisService : Service() {
 
         // STEP 1: Foreground + wake lock (max 3 h, released when done).
         ExportNotifier.ensureChannel(this)
-        val type = when {
-            Build.VERSION.SDK_INT >= 35 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
-            Build.VERSION.SDK_INT >= 29 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            else -> 0
+        val ok = Foreground.start(this, NOTIFICATION_ID, ExportNotifier.progress(this, "Finding highlights…", "Starting", null, cancelIntent()))
+        if (!ok) {
+            manager.report(AnalysisState.Failed("Android didn't allow the analysis to run in the background. Please try again."))
+            stopSelf()
+            return START_NOT_STICKY
         }
-        ServiceCompat.startForeground(
-            this, NOTIFICATION_ID,
-            ExportNotifier.progress(this, "Finding highlights…", "Starting", null, cancelIntent()), type,
-        )
         wakeLock = (getSystemService(POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "JustVideo:analysis").apply { acquire(3 * 60 * 60 * 1000L) }
 

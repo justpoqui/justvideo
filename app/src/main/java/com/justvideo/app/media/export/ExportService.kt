@@ -20,6 +20,7 @@ import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import com.justvideo.app.JustVideoApp
 import com.justvideo.app.core.AppLog
+import com.justvideo.app.core.Foreground
 import com.justvideo.app.media.player.CompositionBuilder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,12 +63,12 @@ class ExportService : Service() {
                 // STEP 1: Go foreground right away (Android requires it within seconds).
                 ExportNotifier.ensureChannel(this)
                 val n = ExportNotifier.progress(this, "Exporting…", "Preparing", null, cancelPendingIntent())
-                val type = when {
-                    Build.VERSION.SDK_INT >= 35 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
-                    Build.VERSION.SDK_INT >= 29 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-                    else -> 0
+                if (!Foreground.start(this, ExportNotifier.ONGOING_ID, n)) {
+                    manager.clearQueue()
+                    manager.report(ExportState.Failed("Android didn't allow the export to run in the background. Please try again."))
+                    stopSelf()
+                    return START_NOT_STICKY
                 }
-                ServiceCompat.startForeground(this, ExportNotifier.ONGOING_ID, n, type)
                 cancelled = false
                 runNext()
             }
