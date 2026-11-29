@@ -34,3 +34,5 @@
 6997	18390	1795854663106501795	whisper.cpp/src/CMakeFiles/whisper.dir/whisper.cpp.o	adaa5d25d3f7f87f
 18390	18402	1795854674498298659	whisper.cpp/src/libwhisper.a	99306108f324e8d8
 18402	18633	1795854674510298659	/home/user/justvideo/app/build/intermediates/cxx/RelWithDebInfo/5s412f5k/obj/arm64-v8a/libjvwhisper.so	f40fab8ddd3728f
+45	9083	1795918392199110803	CMakeFiles/jvwhisper.dir/whisper_jni.cpp.o	1b29336f21f9a1f2
+9083	14500	1795918401235111340	/home/user/justvideo/app/build/intermediates/cxx/RelWithDebInfo/5s412f5k/obj/arm64-v8a/libjvwhisper.so	f40fab8ddd3728f

@@ -219,7 +219,7 @@ private fun StartPane(
                 Icon(Icons.Rounded.VideoLibrary, null, tint = Color.White)
                 Text("Choose a long video", style = MaterialTheme.typography.titleLarge, color = Color.White)
                 Text(
-                    "Up to 1–2 hours. Everything runs on your phone, offline.",
+                    "From 1 minute up to 2 hours. Everything runs on your phone, offline.",
                     color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall,
                 )
             }

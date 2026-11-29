@@ -8,7 +8,10 @@
 //   nativeAbort(handle)              -> stop a running transcription ASAP
 //   nativeFree(handle)
 //
-// The result is plain text, one item per line, tab-separated:
+// The result is UTF-8 BYTES (not a Java string), one item per line, tab-separated.
+// Bytes, because a token can hold HALF of a character (whisper splits text into
+// byte pieces), which isn't valid text on its own. Kotlin glues the pieces
+// back together before turning them into letters.
 //   S <t0 ms> <t1 ms> <segment text>      (a segment ≈ a sentence)
 //   T <t0 ms> <t1 ms> <prob> <token text> (one word-piece, for word timing)
 // Times are relative to the start of the PCM chunk passed in.
@@ -30,7 +33,7 @@ struct JvWhisper {
     std::atomic<bool> abort{false};
 };
 
-// Text must not contain our separators (tab/newline).
+// Text must not contain our separators (tab/newline). Works on raw bytes.
 static std::string clean(const char *s) {
     std::string out = s ? s : "";
     for (char &c : out) if (c == '\t' || c == '\n' || c == '\r') c = ' ';
@@ -62,11 +65,11 @@ Java_com_justvideo_app_analysis_speech_WhisperBridge_nativeInit(JNIEnv *env, jcl
 }
 
 // STEP 3: Transcribe one chunk of 16 kHz mono float audio.
-JNIEXPORT jstring JNICALL
+JNIEXPORT jbyteArray JNICALL
 Java_com_justvideo_app_analysis_speech_WhisperBridge_nativeTranscribe(
         JNIEnv *env, jclass, jlong handle, jfloatArray jpcm, jstring jlang, jint threads) {
     auto *h = reinterpret_cast<JvWhisper *>(handle);
-    if (!h || !h->ctx) return env->NewStringUTF("");
+    if (!h || !h->ctx) return env->NewByteArray(0);
 
     jsize n = env->GetArrayLength(jpcm);
     jfloat *pcm = env->GetFloatArrayElements(jpcm, nullptr);
@@ -117,7 +120,9 @@ Java_com_justvideo_app_analysis_speech_WhisperBridge_nativeTranscribe(
         LOGI("whisper_full returned %d (aborted or failed)", rc);
     }
     env->ReleaseStringUTFChars(jlang, lang);
-    return env->NewStringUTF(out.c_str());
+    jbyteArray result = env->NewByteArray((jsize) out.size());
+    if (result && !out.empty()) env->SetByteArrayRegion(result, 0, (jsize) out.size(), reinterpret_cast<const jbyte *>(out.data()));
+    return result;
 }
 
 // STEP 4: Ask a running transcription to stop (used by Cancel).

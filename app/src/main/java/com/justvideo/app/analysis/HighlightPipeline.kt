@@ -75,13 +75,28 @@ class HighlightPipeline(private val context: Context, private val models: Speech
             // code doesn't notice coroutine cancellation on its own).
             coroutineContext[Job]?.invokeOnCompletion { if (it != null) speech?.abort() }
             stage = if (speech != null) "Listening & transcribing" else "Listening"
+            // If speech recognition fails for ANY reason, keep going with
+            // sound + visuals only, so one bad sentence never loses the analysis.
+            var speechOk = speech != null
+            fun safeSpeech(block: () -> Unit) {
+                if (!speechOk) return
+                try {
+                    block()
+                } catch (e: Throwable) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    AppLog.e(TAG, "Speech failed; continuing without it", e)
+                    speechOk = false
+                }
+            }
             try {
                 val hasAudio = AudioStreamDecoder(context, uri).decode(
-                    onChunk = { chunk -> audio.consume(chunk); speech?.consume(chunk) },
+                    onChunk = { chunk -> audio.consume(chunk); safeSpeech { speech?.consume(chunk) } },
                     onProgress = { audioP = it; report() },
                 )
                 if (!hasAudio) AppLog.w(TAG, "No audio track")
-                Triple(audio.finish(seconds), speech?.finish() ?: Transcript(), speech != null)
+                var transcript = Transcript()
+                safeSpeech { transcript = speech?.finish() ?: Transcript() }
+                Triple(audio.finish(seconds), if (speechOk) transcript else Transcript(), speechOk)
             } finally {
                 whisper?.close()
             }

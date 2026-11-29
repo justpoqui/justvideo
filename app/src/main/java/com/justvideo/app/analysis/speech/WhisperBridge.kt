@@ -15,7 +15,9 @@ class WhisperBridge private constructor(private var handle: Long) : Closeable {
     // from a background thread). Returns raw text for TranscriptParser.
     fun transcribe(pcm: FloatArray, language: String, threads: Int): String {
         check(handle != 0L) { "Whisper model is closed" }
-        return nativeTranscribe(handle, pcm, language, threads)
+        // Raw bytes from C++ → safe text (see WhisperText for why).
+        val bytes = nativeTranscribe(handle, pcm, language, threads) ?: return ""
+        return WhisperText.decode(bytes)
     }
 
     /** Stop a running transcribe() as soon as possible (Cancel button). */
@@ -48,7 +50,7 @@ class WhisperBridge private constructor(private var handle: Long) : Closeable {
         }
 
         @JvmStatic private external fun nativeInit(path: String): Long
-        @JvmStatic private external fun nativeTranscribe(handle: Long, pcm: FloatArray, lang: String, threads: Int): String
+        @JvmStatic private external fun nativeTranscribe(handle: Long, pcm: FloatArray, lang: String, threads: Int): ByteArray?
         @JvmStatic private external fun nativeAbort(handle: Long)
         @JvmStatic private external fun nativeFree(handle: Long)
     }

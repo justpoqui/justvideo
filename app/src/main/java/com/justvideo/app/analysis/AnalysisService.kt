@@ -103,7 +103,10 @@ class AnalysisService : Service() {
                 manager.report(AnalysisState.Failed("Analysis cancelled"))
             } catch (e: Throwable) {
                 AppLog.e(TAG, "Analysis failed", e)
-                manager.report(AnalysisState.Failed("Analysis failed: ${e.message ?: e.javaClass.simpleName}"))
+                // Include WHERE it failed (file + line), so a screenshot is enough to fix it.
+                val at = e.stackTrace.firstOrNull { it.className.startsWith("com.justvideo") }
+                    ?.let { " (at ${it.className.substringAfterLast('.')}:${it.lineNumber})" }.orEmpty()
+                manager.report(AnalysisState.Failed("Analysis failed: ${e.message ?: e.javaClass.simpleName}$at"))
             } finally {
                 stopWork()
             }
